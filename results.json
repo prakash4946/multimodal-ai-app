@@ -1,0 +1,25 @@
+{
+  "data": "synthetic image-caption pairs: 2000 coloured-shape images with templated captions, 16 shape+colour classes, 1600 train / 400 test",
+  "vocabulary_size": 27,
+  "contrastive_loss_first_epoch": 4.779,
+  "contrastive_loss_last_epoch": 2.8357,
+  "classification_accuracy": {
+    "image_only": 0.4225,
+    "text_only": 1.0,
+    "fusion": 1.0
+  },
+  "retrieval_semantic_same_class": {
+    "text_to_image": {
+      "recall@1": 0.5175,
+      "recall@5": 0.9275,
+      "recall@10": 0.9825
+    },
+    "image_to_text": {
+      "recall@1": 0.4075,
+      "recall@5": 0.7275,
+      "recall@10": 0.855
+    },
+    "gallery_size": 400
+  },
+  "pretrained_models_used": "none (CLIP interface stub is not used)"
+}
