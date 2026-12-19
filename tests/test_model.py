@@ -19,7 +19,7 @@ class TestData(unittest.TestCase):
     def test_image_feature_shape(self):
         data = make_dataset(n=20, seed=1)
         feats = image_features(data["images"])
-        self.assertEqual(feats.shape, (20, 67))
+        self.assertEqual(feats.shape, (20, 73))
         self.assertEqual(len(data["captions"]), 20)
 
 

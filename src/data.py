@@ -91,8 +91,10 @@ class Vocabulary:
 
 
 def image_features(images: np.ndarray) -> np.ndarray:
-    """8x8 downsampled grayscale (shape/position/size) + mean colour of
-    non-background pixels (colour). Dim = 64 + 3."""
+    """8x8 downsampled grayscale + mean shape colour + shape statistics
+    (area fraction, bounding-box size/extent, centroid). Dim = 64+3+6.
+    Hand-crafted features: a linear projection tower cannot discover
+    shape geometry from raw pixels the way a CNN would."""
     gray = images.mean(axis=3)
     n = len(images)
     down = gray.reshape(n, 8, 2, 8, 2).mean(axis=(2, 4)).reshape(n, 64)
@@ -101,5 +103,16 @@ def image_features(images: np.ndarray) -> np.ndarray:
     for i in range(n):
         if non_white[i].any():
             colour[i] = images[i][non_white[i]].mean(axis=0)
-    feats = np.hstack([1.0 - down, colour]).astype(np.float32)
+    stats = np.zeros((n, 6), dtype=np.float32)
+    for i in range(n):
+        mask = non_white[i]
+        if not mask.any():
+            continue
+        rows, cols = np.where(mask)
+        h = rows.max() - rows.min() + 1
+        wdt = cols.max() - cols.min() + 1
+        stats[i] = [mask.mean(), h / SIZE, wdt / SIZE,
+                    mask.sum() / (h * wdt),          # extent: square~1, circle~0.78, triangle~0.5
+                    rows.mean() / SIZE, cols.mean() / SIZE]
+    feats = np.hstack([1.0 - down, colour, stats]).astype(np.float32)
     return feats / (np.linalg.norm(feats, axis=1, keepdims=True) + 1e-9)

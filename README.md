@@ -17,7 +17,8 @@ Data are **synthetic**: 2,000 16×16 RGB images of coloured shapes
 ## Approach
 
 - `src/data.py` — pair generator; image features = 8×8 downsampled
-  grayscale + mean shape colour (67-dim); text features = L2-normalised
+  grayscale + mean shape colour + shape statistics
+  (area, bounding-box extent, centroid; 73-dim); text features = L2-normalised
   bag-of-words over a 27-word vocabulary.
 - `src/model.py`
   - `ContrastiveEncoder`: linear image/text projection towers into a
@@ -39,13 +40,13 @@ python3 -m unittest discover -s tests -v
 
 ## Actual results (from `python3 demo.py`, see `results.json`)
 
-Contrastive loss 4.779 → 2.8357.
+Contrastive loss 5.097 → 2.2267
 
 Classification accuracy (16 shape+colour classes, 400 test pairs):
 
 | Input | Accuracy |
 |---|---|
-| Image only | 0.4225 |
+| Image only | 0.8425 |
 | Text only | 1.0 |
 | Fusion (image + text) | 1.0 |
 
@@ -54,8 +55,8 @@ a same shape+colour item in the top-k):
 
 | Direction | Recall@1 | Recall@5 | Recall@10 |
 |---|---|---|---|
-| Text → image | 0.5175 | 0.9275 | 0.9825 |
-| Image → text | 0.4075 | 0.7275 | 0.855 |
+| Text → image | 0.9525 | 1.0 | 1.0 |
+| Image → text | 0.82 | 0.915 | 0.965 |
 
 Text-only accuracy is near-ceiling because captions literally name the
 shape and colour; the interesting signals are image-only accuracy (the
