@@ -19,8 +19,17 @@ SIZE = 16
 N_CLASSES = len(SHAPES) * len(COLOUR_NAMES)
 
 
+MAX_DATASET = 100_000
+
+
 def draw(shape: int, colour: str, cx: float, cy: float, r: float,
          rng: np.random.Generator) -> np.ndarray:
+    if shape not in range(len(SHAPES)):
+        raise ValueError(f"shape must be in [0, {len(SHAPES)})")
+    if colour not in COLOURS:
+        raise ValueError(f"colour must be one of {sorted(COLOURS)}")
+    if not np.all(np.isfinite([cx, cy, r])) or r <= 0:
+        raise ValueError("cx, cy and a positive r must be finite")
     yy, xx = np.mgrid[0:SIZE, 0:SIZE]
     if shape == 0:
         mask = (xx - cx) ** 2 + (yy - cy) ** 2 <= r ** 2
@@ -50,6 +59,9 @@ def make_caption(shape: int, colour: str, size_word: str, quadrant: str,
 
 
 def make_dataset(n: int = 2000, seed: int = 31) -> dict:
+    if (not isinstance(n, int) or isinstance(n, bool)
+            or not 1 <= n <= MAX_DATASET):
+        raise ValueError(f"n must be an integer in [1, {MAX_DATASET}]")
     rng = np.random.default_rng(seed)
     images, captions, labels = [], [], []
     for _ in range(n):
@@ -73,6 +85,9 @@ def tokenize(text: str) -> list[str]:
 
 class Vocabulary:
     def __init__(self, captions: list[str]):
+        if len(captions) > MAX_DATASET or any(
+                not isinstance(c, str) or len(c) > 10_000 for c in captions):
+            raise ValueError("captions must be bounded strings")
         words = sorted({tok for cap in captions for tok in tokenize(cap)})
         self.word_to_idx = {w: i for i, w in enumerate(words)}
 
@@ -81,6 +96,8 @@ class Vocabulary:
 
     def bow(self, captions: list[str]) -> np.ndarray:
         """L2-normalised bag-of-words vectors."""
+        if len(captions) > MAX_DATASET:
+            raise ValueError(f"at most {MAX_DATASET} captions")
         out = np.zeros((len(captions), len(self)), dtype=np.float32)
         for i, cap in enumerate(captions):
             for tok in tokenize(cap):
@@ -95,6 +112,15 @@ def image_features(images: np.ndarray) -> np.ndarray:
     (area fraction, bounding-box size/extent, centroid). Dim = 64+3+6.
     Hand-crafted features: a linear projection tower cannot discover
     shape geometry from raw pixels the way a CNN would."""
+    try:
+        images = np.asarray(images, dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("images must be numeric") from exc
+    if images.ndim != 4 or images.shape[1:] != (SIZE, SIZE, 3) \
+            or images.shape[0] == 0 or images.shape[0] > MAX_DATASET \
+            or not np.all(np.isfinite(images)):
+        raise ValueError(f"images must be finite with shape "
+                         f"(N, {SIZE}, {SIZE}, 3), N <= {MAX_DATASET}")
     gray = images.mean(axis=3)
     n = len(images)
     down = gray.reshape(n, 8, 2, 8, 2).mean(axis=(2, 4)).reshape(n, 64)
