@@ -2,7 +2,7 @@
 import unittest
 import numpy as np
 
-from src.data import Vocabulary, image_features, make_dataset, tokenize
+from src.data import Vocabulary, draw, image_features, make_dataset, tokenize
 from src.model import (ContrastiveEncoder, SoftmaxClassifier,
                        semantic_recall_at_k)
 
@@ -46,6 +46,38 @@ class TestModel(unittest.TestCase):
         y = np.argmax(X[:, :3], axis=1)
         clf = SoftmaxClassifier(6, 3).fit(X, y, epochs=200)
         self.assertGreater(clf.accuracy(X, y), 0.9)
+
+
+class TestInputValidation(unittest.TestCase):
+    def test_image_features_rejects_wrong_shape_and_non_finite(self):
+        with self.assertRaisesRegex(ValueError, "16, 16, 3"):
+            image_features(np.zeros((2, 8, 8, 3), np.float32))
+        bad = np.zeros((1, 16, 16, 3), np.float32); bad[0, 0, 0, 0] = np.inf
+        with self.assertRaisesRegex(ValueError, "finite"):
+            image_features(bad)
+        with self.assertRaises(ValueError):
+            make_dataset(n=10**9)
+        with self.assertRaises(ValueError):
+            draw(99, "red", 8, 8, 3, np.random.default_rng(0))
+
+    def test_encoder_bounds(self):
+        with self.assertRaisesRegex(ValueError, "temperature"):
+            ContrastiveEncoder(4, 4, temperature=0)
+        with self.assertRaises(ValueError):
+            ContrastiveEncoder(10**9, 4)
+        enc = ContrastiveEncoder(4, 4)
+        with self.assertRaisesRegex(ValueError, "columns"):
+            enc.encode_image(np.zeros((2, 3)))
+        with self.assertRaisesRegex(ValueError, "aligned"):
+            enc.fit(np.zeros((3, 4)), np.zeros((2, 4)), epochs=1)
+
+    def test_classifier_and_recall_bounds(self):
+        clf = SoftmaxClassifier(4, 3)
+        with self.assertRaisesRegex(ValueError, "class ids"):
+            clf.fit(np.zeros((3, 4)), np.array([0, 1, 99]), epochs=1)
+        emb = np.eye(4); labels = np.array([0, 1, 2, 3])
+        with self.assertRaisesRegex(ValueError, "gallery"):
+            semantic_recall_at_k(emb, emb, labels, labels, ks=(99,))
 
 
 if __name__ == "__main__":
